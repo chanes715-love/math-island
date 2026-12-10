@@ -1,0 +1,8 @@
+{
+  "description": "A 3D interactive math level game for sixth-grade students with Google account login for dns.chanes.tc.edu.tw, answer records saved to Google Sheets, and a teacher dashboard to view class records.",
+  "entry": "client/dist/index.html",
+  "name": "數學島登入紀錄版",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "shu-xue-dao-deng-ru-ji-lu-ban"
+}
