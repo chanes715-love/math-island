@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="color-scheme" content="light dark"/>
 <link rel="icon" href="data:,"/>
-<title>畢業大冒險 — 3D 數學闖關遊戲</title>
+<title>畢業大冒險・數學島 登入紀錄版</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Fredoka:wght@600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -99,6 +99,10 @@ button{min-height:40px;cursor:pointer;font-family:inherit}
   .intro{padding-bottom:20px}.hud-tip{display:none}
   .float-label{min-width:88px;padding:6px 7px}.float-label b{font-size:11px}.float-label small{font-size:10px}
 }
+.login-form{display:grid;gap:10px;margin-top:14px;text-align:left}
+.login-form label{font-size:13px;font-weight:900;color:var(--ink);display:grid;gap:6px}
+.login-form input{width:100%;border:2px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:12px;padding:11px 12px;font-size:15px;font-family:inherit}
+.login-error{display:none;background:#fee2e2;color:#7f1d1d;border:1px solid #fecaca;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:800;line-height:1.6}
 </style>
 </head>
 <body>
@@ -110,7 +114,7 @@ button{min-height:40px;cursor:pointer;font-family:inherit}
   <div class="timeline-inner">
     <div class="timeline-top">
       <div class="brand"><div class="brand-badge">🎓</div><div><h1>畢業大冒險 · 數學島</h1><p>長安國小六年級複習考卷闖關版 — 飛向每一座島，答對題目收集星星</p></div></div>
-      <div class="top-actions"><span class="pill" id="starTotal">⭐ 0 / 18</span><button class="btn-overview" id="btnOverview">🌏 全景俯瞰</button></div>
+      <div class="top-actions"><span class="pill" id="syncStatus">紀錄：未登入</span><span class="pill" id="starTotal">⭐ 0 / 18</span><button class="btn-overview" id="btnOverview">🌏 全景俯瞰</button></div>
     </div>
     <div class="track"><div class="track-line"></div><div class="track-fill" id="trackFill"></div><div class="nodes" id="nodes"></div></div>
   </div>
@@ -132,11 +136,17 @@ button{min-height:40px;cursor:pointer;font-family:inherit}
 <!-- 開始畫面 -->
 <section class="intro" id="intro">
   <div class="intro-card">
-    <span class="eyebrow" style="background:#2563eb">✈️ 相機飛航 · 3D 程序化場景</span>
+    <span class="eyebrow" style="background:#2563eb">✈️ 登入紀錄版 · 作答會存進老師試算表</span>
     <h2>收好畢業回憶，<br>飛完 6 座數學島！</h2>
-    <p class="desc">這不是把考卷搬上網頁而已 — 每座島都是一種能力：計算、速率、平均與面積、圓形圖、統計圖表、時事素養。每關 3 題，答錯先看提示再試一次，全對拿 3 顆星。</p>
+    <p class="desc">先登入再開始闖關。每關 3 題，答錯先看提示再試一次，全對拿 3 顆星。每答完一題，紀錄會自動送到老師的「數學島作答紀錄」試算表。</p>
+    <div class="login-form">
+      <label>姓名<input id="studentName" type="text" placeholder="例如：王小明" autocomplete="name"></label>
+      <label>班級<input id="studentClass" type="text" placeholder="例如：601"></label>
+      <label>學校 Google 帳號<input id="studentAccount" type="email" placeholder="例如：s12345@dns.chanes.tc.edu.tw" autocomplete="email"></label>
+      <div class="login-error" id="loginError"></div>
+    </div>
     <div class="chips"><span class="chip">🧮 第 1 關 · 湊整與分配律</span><span class="chip">🚤 第 2 關 · 逆流與相遇</span><span class="chip">🏰 第 3 關 · 平均與面積反推</span><span class="chip">🍰 第 4 關 · 圓形圖圓心角</span><span class="chip">📈 第 5 關 · 長條圖與折線圖</span><span class="chip">🌍 第 6 關 · 碳排與存活率</span></div>
-    <div class="row"><button class="primary" id="btnStart">🚀 起飛！前往第 1 關</button><button class="ghost" id="btnFree">先自由俯瞰</button></div>
+    <div class="row"><button class="primary" id="btnStart">🚀 登入並起飛！前往第 1 關</button><button class="ghost" id="btnFree">先自由俯瞰</button></div>
   </div>
 </section>
 
@@ -172,8 +182,21 @@ var LEVELS=[
   {q:"1 公里 40 公尺 ＝ 幾公尺？每天來回走這段路，5 天共走幾公尺？",opts:["1040 公尺・10400 公尺","140 公尺・1400 公尺","1040 公尺・5200 公尺","1004 公尺・10040 公尺"],ans:0,hints:["1 公里＝1000 公尺，所以是 1040 公尺","來回是 1040×2，再乘 5 天","1040×2×5＝10400 公尺"]}]}
 ];
 // ============ STATE ============
-var state={current:-1,q:0,correct:0,hintLevel:0,hintsUsed:0,unlocked:0,done:[false,false,false,false,false,false],stars:[0,0,0,0,0,0],answered:false};
+var state={current:-1,q:0,correct:0,hintLevel:0,hintsUsed:0,unlocked:0,done:[false,false,false,false,false,false],stars:[0,0,0,0,0,0],answered:false,student:null,qStart:0,qAttempts:0,totalScore:0};
+var RECORD_ENDPOINT='https://script.google.com/macros/s/AKfycbwcpWcvu2rmf6XbZ-gzSMqJgLU7uMTPxuuqpyjF52Xo-EG41ZMWcdrBQHQn5B5_jT46/exec';
 var panel=document.getElementById('panel'), labelsEl=document.getElementById('labels');
+function setSyncStatus(t){ var el=document.getElementById('syncStatus'); if(el) el.textContent=t; }
+function loadStudent(){ try{ var raw=localStorage.getItem('mathisland_student'); if(!raw) return; var st=JSON.parse(raw); if(st&&st.name&&st.className&&st.account){ state.student=st; document.getElementById('studentName').value=st.name; document.getElementById('studentClass').value=st.className; document.getElementById('studentAccount').value=st.account; setSyncStatus('紀錄：'+st.name+' 已登入'); } }catch(e){} }
+function validateLogin(){ var name=document.getElementById('studentName').value.trim(); var className=document.getElementById('studentClass').value.trim(); var account=document.getElementById('studentAccount').value.trim().toLowerCase(); var err=document.getElementById('loginError'); var msg=''; if(!name) msg='請先輸入姓名。'; else if(!className) msg='請先輸入班級，例如 601。'; else if(!account.endsWith('@dns.chanes.tc.edu.tw')) msg='學校 Google 帳號要以 @dns.chanes.tc.edu.tw 結尾，請檢查一下。'; if(msg){ err.textContent=msg; err.style.display='block'; return false; } err.style.display='none'; state.student={name:name,className:className,account:account}; try{localStorage.setItem('mathisland_student',JSON.stringify(state.student));}catch(e){} setSyncStatus('紀錄：'+name+' 已登入'); flushQueue(); return true; }
+function pad2(n){ return (n<10?'0':'')+n; }
+function formatDateTime(d){ return d.getFullYear()+'/'+pad2(d.getMonth()+1)+'/'+pad2(d.getDate())+' '+pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds()); }
+function getQueue(){ try{ return JSON.parse(localStorage.getItem('mathisland_queue')||'[]'); }catch(e){ return []; } }
+function setQueue(q){ try{ localStorage.setItem('mathisland_queue',JSON.stringify(q)); }catch(e){} if(q.length) setSyncStatus('紀錄：待重送 '+q.length+' 筆'); else if(state.student) setSyncStatus('紀錄：已儲存'); }
+var flushing=false;
+function flushQueue(){ if(flushing) return; var q=getQueue(); if(!q.length){ if(state.student) setSyncStatus('紀錄：已儲存'); return; } flushing=true; setSyncStatus('紀錄：儲存中…'); var record=q[0]; fetch(RECORD_ENDPOINT,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(record)}).then(function(){ var q2=getQueue(); q2.shift(); setQueue(q2); flushing=false; flushQueue(); }).catch(function(){ flushing=false; setSyncStatus('紀錄：待重送 '+getQueue().length+' 筆'); }); }
+function queueRecord(record){ var q=getQueue(); q.push(record); setQueue(q); flushQueue(); }
+function recordCurrentAnswer(){ if(!state.student) return; var lv=LEVELS[state.current], q=lv.qs[state.q]; var seconds=Math.max(1,Math.round((Date.now()-state.qStart)/1000)); var hints=state.hintLevel; var stars=hints===0?3:(hints===1?2:1); if(state.qAttempts>0) stars=Math.min(stars,2); var score=stars*30+((hints===0&&state.qAttempts===0)?10:0); state.totalScore+=score; queueRecord({dateTime:formatDateTime(new Date()),name:state.student.name,className:state.student.className,account:state.student.account,level:lv.name,question:'第 '+(state.q+1)+' 題：'+q.q,correct:'答對',hints:hints,stars:stars,seconds:seconds,total:score}); }
+
 // ============ THREE SCENE ============
 var scene,camera,renderer,islands=[],clouds=[],clock;
 var camAnim=null, orbit={theta:.6,phi:.95,r:22,target:null};
@@ -283,8 +306,8 @@ function showLocked(i){ panel.classList.remove('hidden'); var lv=LEVELS[i];
   panel.innerHTML='<span class="eyebrow" style="background:#64748b">🔒 尚未解鎖</span><h2 style="margin-top:10px">'+lv.emoji+' '+lv.name+' 還鎖著</h2><p class="desc">先完成前一關，這座島的航線才會打開。遊戲是照能力一步一步往前的：計算 → 速率 → 平均面積 → 圓形圖 → 圖表 → 素養。</p><div class="row"><button class="primary" onclick="selectLevel('+state.unlocked+',true)">前往目前關卡</button></div>'; }
 function showLevelIntro(i){ var lv=LEVELS[i]; panel.classList.remove('hidden');
   panel.innerHTML='<span class="eyebrow" style="background:'+lv.color+'">第 '+(i+1)+' 關 · '+lv.sub+'</span><h2 style="margin-top:10px">'+lv.emoji+' '+lv.name+'</h2><p class="desc">'+lv.desc+'</p><p class="desc"><b>規則：</b>共 3 題。第一次就答對最亮眼；用提示也能過關，但星星會少一點 — 提示有三層，從關鍵字到完整拆解。</p><div class="row"><button class="primary" onclick="startQuiz('+i+')">開始答題 →</button><button class="ghost" onclick="flyOverview();panel.classList.add(\'hidden\')">先看全景</button></div>'; }
-function startQuiz(i){ state.q=0; state.correct=0; state.hintsUsed=0; renderQ(); }
-function renderQ(){ var i=state.current,lv=LEVELS[i],q=lv.qs[state.q]; state.hintLevel=0; state.answered=false;
+function startQuiz(i){ if(!state.student){ document.getElementById('intro').classList.remove('hidden'); panel.classList.add('hidden'); var e=document.getElementById('loginError'); e.textContent='請先在開始畫面輸入姓名、班級和學校 Google 帳號，登入後才能開始答題並儲存紀錄。'; e.style.display='block'; return; } state.q=0; state.correct=0; state.hintsUsed=0; renderQ(); }
+function renderQ(){ var i=state.current,lv=LEVELS[i],q=lv.qs[state.q]; state.hintLevel=0; state.answered=false; state.qStart=Date.now(); state.qAttempts=0;
   var letters=['A','B','C','D'];
   panel.innerHTML='<span class="eyebrow" style="background:'+lv.color+'">'+lv.emoji+' '+lv.name+'</span>'
    +'<div class="qmeta"><span>第 '+(state.q+1)+' / 3 題</span><span>已答對 '+state.correct+' 題 · 用了 '+state.hintsUsed+' 次提示</span></div>'
@@ -301,9 +324,9 @@ function renderQ(){ var i=state.current,lv=LEVELS[i],q=lv.qs[state.q]; state.hin
 }
 function refreshQMeta(){ var m=panel.querySelector('.qmeta span:last-child'); if(m) m.textContent='已答對 '+state.correct+' 題 · 用了 '+state.hintsUsed+' 次提示'; }
 function answer(idx,btn){ if(state.answered) return; var q=LEVELS[state.current].qs[state.q]; var fb=document.getElementById('fb');
-  if(idx===q.ans){ state.answered=true; state.correct++; btn.classList.add('correct'); fb.className='feedback ok'; fb.textContent='✅ 答對了！'+(state.hintLevel===0?'完全靠自己，太厲害了！':'有看提示也沒關係，理解了就是你的。');
+  if(idx===q.ans){ state.answered=true; state.correct++; recordCurrentAnswer(); btn.classList.add('correct'); fb.className='feedback ok'; fb.textContent='✅ 答對了！'+(state.hintLevel===0?'完全靠自己，太厲害了！':'有看提示也沒關係，理解了就是你的。');
     document.getElementById('btnNext').style.display='block'; document.getElementById('btnNext').textContent=state.q===2?'看本關結果 →':'下一題 →'; }
-  else { btn.classList.add('wrong'); btn.disabled=true; fb.className='feedback no'; fb.textContent='❌ 差一點！別急著猜 — 點「給我提示」想一想，再選一次。'; }
+  else { state.qAttempts++; btn.classList.add('wrong'); btn.disabled=true; fb.className='feedback no'; fb.textContent='❌ 差一點！別急著猜 — 點「給我提示」想一想，再選一次。'; }
   refreshQMeta(); }
 function nextQ(){ if(state.q<2){ state.q++; renderQ(); } else finishLevel(); }
 function finishLevel(){ var i=state.current; var stars=state.correct===3&&state.hintsUsed===0?3:(state.correct===3?2:1); if(state.correct<3) stars=state.correct>=2?1:1;
@@ -331,7 +354,8 @@ function showFallbackScene(){
 buildChrome(); buildLabels(); refreshChrome(); movePlane(8,104);
 if(typeof THREE==='undefined'){ showFallbackScene(); }
 else { try{ initThree(); }catch(e){ showFallbackScene(); } }
-document.getElementById('btnStart').addEventListener('click',function(){ selectLevel(0,true); });
+loadStudent(); flushQueue();
+document.getElementById('btnStart').addEventListener('click',function(){ if(validateLogin()) selectLevel(0,true); });
 document.getElementById('btnFree').addEventListener('click',function(){ document.getElementById('intro').classList.add('hidden'); flyOverview(); });
 document.getElementById('btnOverview').addEventListener('click',function(){ flyOverview(); });
 </script>
